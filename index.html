@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة الموظفين المتطور</title>
+    <style>
+        :root {
+            --primary: #4e54c8;
+            --secondary: #8f94fb;
+            --danger: #ff4d4d;
+            --success: #2ecc71;
+            --dark: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            color: var(--dark);
+            margin-bottom: 20px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            box-sizing: border-box;
+            transition: 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 5px rgba(78, 84, 200, 0.3);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            color: white;
+        }
+
+        .btn-main { background: var(--primary); }
+        .btn-main:hover { background: #3b429f; }
+
+        .btn-logout { background: #666; margin-top: 20px; }
+
+        /* Employee Cards */
+        .emp-list { margin-top: 20px; }
+
+        .emp-card {
+            background: #f8f9fa;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 12px;
+            border-right: 6px solid var(--primary);
+            position: relative;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .emp-card h3 { margin: 0 0 10px 0; color: var(--primary); font-size: 18px; }
+        .emp-card p { margin: 4px 0; font-size: 14px; color: #555; }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn-edit { background: var(--success); flex: 1; }
+        .btn-delete { background: var(--danger); flex: 1; }
+
+        .hidden { display: none !important; }
+        .search-box { background: #eef2f3; border: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card" id="loginSection">
+        <div class="title">🔐 تسجيل الدخول</div>
+        <input type="text" id="username" placeholder="اسم المستخدم">
+        <input type="password" id="password" placeholder="كلمة المرور">
+        <button class="btn-main" onclick="handleLogin()">دخول للنظام</button>
+        <p id="loginError" style="color: var(--danger); text-align: center; font-size: 14px;"></p>
+    </div>
+
+    <div class="card hidden" id="mainSection">
+        <div class="title">📊 نظام إدارة الموظفين</div>
+        
+        <div id="adminControls" class="hidden">
+            <h4 style="margin-top: 0;">➕ إضافة / تعديل موظف</h4>
+            <input id="empName" placeholder="الاسم الكامل">
+            <input id="empJob" placeholder="الرقم الوظيفي">
+            <input id="empCompany" placeholder="الشركة">
+            <input id="empItem" placeholder="البند / القسم">
+            <input id="empNid" placeholder="الرقم القومي">
+            <input type="hidden" id="editIndex" value="-1">
+            <button id="saveBtn" class="btn-main" onclick="saveEmployee()">حفظ البيانات</button>
+        </div>
+
+        <hr>
+        <input type="text" id="searchBar" class="search-box" placeholder="🔍 ابحث بالاسم..." onkeyup="renderEmployees()">
+        
+        <div id="empList" class="emp-list">
+            </div>
+
+        <button class="btn-logout" onclick="logout()">تسجيل الخروج</button>
+    </div>
+</div>
+
+<script>
+    // بيانات افتراضية
+    const USERS = [
+        { u: "Mohamed", p: "01234", role: "admin" },
+        { u: "user", p: "1234", role: "user" }
+    ];
+
+    let currentUser = null;
+
+    // الدخول
+    function handleLogin() {
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+        const error = document.getElementById('loginError');
+
+        const user = USERS.find(user => user.u === u && user.p === p);
+
+        if (user) {
+            currentUser = user;
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('mainSection').classList.remove('hidden');
+            
+            if (user.role === 'admin') {
+                document.getElementById('adminControls').classList.remove('hidden');
+            }
+            renderEmployees();
+        } else {
+            error.innerText = "❌ اسم المستخدم أو كلمة المرور غير صحيحة";
+        }
+    }
+
+    // حفظ (إضافة أو تعديل)
+    function saveEmployee() {
+        const name = document.getElementById('empName').value.trim();
+        const job = document.getElementById('empJob').value.trim();
+        const company = document.getElementById('empCompany').value.trim();
+        const item = document.getElementById('empItem').value.trim();
+        const nid = document.getElementById('empNid').value.trim();
+        const editIndex = parseInt(document.getElementById('editIndex').value);
+
+        if (!name || !job) return alert("يرجى إدخال البيانات الأساسية");
+
+        let employees = JSON.parse(localStorage.getItem('employees_db') || "[]");
+
+        const empData = { name, job, company, item, nid };
+
+        if (editIndex === -1) {
+            employees.push(empData);
+        } else {
+            employees[editIndex] = empData;
+            document.getElementById('editIndex').value = "-1";
+            document.getElementById('saveBtn').innerText = "حفظ البيانات";
+        }
+
+        localStorage.setItem('employees_db', JSON.stringify(employees));
+        clearInputs();
+        renderEmployees();
+    }
+
+    // عرض الموظفين
+    function renderEmployees() {
+        const list = document.getElementById('empList');
+        const searchTerm = document.getElementById('searchBar').value.toLowerCase();
+        const employees = JSON.parse(localStorage.getItem('employees_db') || "[]");
+
+        list.innerHTML = "";
+
+        employees.forEach((emp, index) => {
+            if (emp.name.toLowerCase().includes(searchTerm)) {
+                const card = document.createElement('div');
+                card.className = 'emp-card';
+                card.innerHTML = `
+                    <h3>👤 ${emp.name}</h3>
+                    <p><strong>الوظيفة:</strong> ${emp.job}</p>
+                    <p><strong>الشركة:</strong> ${emp.company}</p>
+                    <p><strong>البند:</strong> ${emp.item}</p>
+                    <p><strong>الرقم القومي:</strong> ${emp.nid}</p>
+                    ${currentUser.role === 'admin' ? `
+                        <div class="actions">
+                            <button class="btn-edit" onclick="prepareEdit(${index})">تعديل</button>
+                            <button class="btn-delete" onclick="deleteEmployee(${index})">حذف</button>
+                        </div>
+                    ` : ''}
+                `;
+                list.appendChild(card);
+            }
+        });
+    }
+
+    // حذف
+    function deleteEmployee(index) {
+        if (confirm("هل أنت متأكد من حذف هذا الموظف؟")) {
+            let employees = JSON.parse(localStorage.getItem('employees_db'));
+            employees.splice(index, 1);
+            localStorage.setItem('employees_db', JSON.stringify(employees));
+            renderEmployees();
+        }
+    }
+
+    // تجهيز التعديل
+    function prepareEdit(index) {
+        const employees = JSON.parse(localStorage.getItem('employees_db'));
+        const emp = employees[index];
+
+        document.getElementById('empName').value = emp.name;
+        document.getElementById('empJob').value = emp.job;
+        document.getElementById('empCompany').value = emp.company;
+        document.getElementById('empItem').value = emp.item;
+        document.getElementById('empNid').value = emp.nid;
+        document.getElementById('editIndex').value = index;
+        document.getElementById('saveBtn').innerText = "تحديث بيانات ( " + emp.name + " )";
+        window.scrollTo(0,0);
+    }
+
+    function clearInputs() {
+        ['empName', 'empJob', 'empCompany', 'empItem', 'empNid'].forEach(id => {
+            document.getElementById(id).value = "";
+        });
+    }
+
+    function logout() {
+        location.reload();
+    }
+</script>
+
+</body>
+</html>
